@@ -16,8 +16,8 @@
  */
 import Dexie, { type EntityTable, type Table } from 'dexie'
 import dexieCloud from 'dexie-cloud-addon'
-import { seedExercises, seedPlanDays, defaultSettings } from './seed'
-import type { BodyWeightEntry, Exercise, PlanDay, SetLog, Settings, WorkoutSession } from './types'
+import { defaultSettings, seedExercises, seedPlanDays, SETTINGS_ID } from './seed'
+import type { BodyWeightEntry, Exercise, PlanDay, SetLog, Settings, WorkoutSession, WorkoutTemplate } from './types'
 
 /** The sync server address, or undefined when sync is not set up. */
 const cloudUrl: string | undefined = import.meta.env.VITE_DEXIE_CLOUD_URL || undefined
@@ -36,6 +36,7 @@ export type WorkoutDb = Dexie & {
   bodyWeights: EntityTable<BodyWeightEntry, 'id'>
   settings: EntityTable<Settings, 'id'>
   sessions: EntityTable<WorkoutSession, 'id'>
+  templates: EntityTable<WorkoutTemplate, 'id'>
 }
 
 export const db = new Dexie('workout', {
@@ -71,6 +72,11 @@ db.version(1).stores({
 // the others carry over from version 1 unchanged.
 db.version(2).stores({
   sessions: 'id, date, finishedAt',
+})
+
+// Version 3 adds saved workouts ("Leg day").
+db.version(3).stores({
+  templates: 'id, name, savedAt',
 })
 
 if (cloudUrl) {
@@ -119,11 +125,48 @@ async function seedMissing(): Promise<void> {
     await addMissing(db.table('exercises'), seedExercises)
     await addMissing(db.table('planDays'), seedPlanDays)
     await addMissing(db.table('settings'), [defaultSettings])
+    await applyFixes()
   } catch (error) {
     // Most likely a record arrived from sync between the check and the add.
     // Nothing is lost: the next run fills anything still missing.
     console.warn('Adding built-in records failed; it will be retried.', error)
   }
+}
+
+/**
+ * One-time repairs to data saved by earlier versions of the app.
+ *
+ * Changing the seed list only affects devices that have not stored a record
+ * yet; records already saved (and synced) keep their old values. A fix
+ * updates those. Each fix's name is recorded in `settings.fixesApplied`,
+ * which syncs, so a fix runs once for your data rather than once per device.
+ * Fixes must be safe to run twice, in case two devices run one at once.
+ *
+ * To add a fix, append it here with a new, unique name.
+ */
+const FIXES: { name: string; run: () => Promise<void> }[] = [
+  {
+    // Built-in kettlebell exercises used to be forced to kg. They now follow
+    // the app's lb/kg setting like every other exercise. Set to null, not
+    // removed, so the change syncs (see Exercise.weightUnit in ./types.ts).
+    name: 'kettlebell-unit',
+    run: async () => {
+      const forced = await db.exercises
+        .filter((exercise) => exercise.id.startsWith('#ex-kb-') && exercise.weightUnit === 'kg')
+        .toArray()
+      for (const exercise of forced) await db.exercises.update(exercise.id, { weightUnit: null })
+    },
+  },
+]
+
+async function applyFixes(): Promise<void> {
+  const settings = await db.settings.get(SETTINGS_ID)
+  if (!settings) return
+  const applied = settings.fixesApplied ?? []
+  const pending = FIXES.filter((fix) => !applied.includes(fix.name))
+  if (pending.length === 0) return
+  for (const fix of pending) await fix.run()
+  await db.settings.update(SETTINGS_ID, { fixesApplied: [...applied, ...pending.map((fix) => fix.name)] })
 }
 
 db.on('ready', () => {

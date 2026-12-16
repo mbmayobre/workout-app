@@ -59,10 +59,11 @@ export interface Exercise {
   fullBody: boolean
   logMode: LogMode
   /**
-   * Optional per-exercise unit that overrides the global setting. Kettlebells
-   * are usually labelled in kg even where everything else is in lb.
+   * Optional per-exercise unit that overrides the app's lb/kg setting, set
+   * from the exercise editor. Absent or null means "follow the app setting"
+   * (null is used when clearing it, because a removed field does not sync).
    */
-  weightUnit?: WeightUnit
+  weightUnit?: WeightUnit | null
   /** Starting targets used when the exercise is added to a day. */
   defaultSets: number
   defaultReps: number
@@ -176,6 +177,26 @@ export interface WorkoutSession {
   exerciseCount: number
 }
 
+/**
+ * A saved workout ("Leg day", "Chest day"): a plan day's setup stored under
+ * a name, so it can be put on any weekday in one step.
+ *
+ * Applying it copies these values onto the day; later changes to the day do
+ * not change the saved workout, and the other way round. Exercises that
+ * have since been deleted are skipped when it is applied.
+ */
+export interface WorkoutTemplate {
+  id: string
+  name: string
+  types: DayType[]
+  count: number
+  style: ShuffleStyle
+  /** The exercises, in order, with their targets and pinned state as saved. */
+  picks: PlanPick[]
+  /** Milliseconds since 1970; used to list the newest first. */
+  savedAt: number
+}
+
 /** One body-weight measurement. At most one per day (a second entry replaces the first). */
 export interface BodyWeightEntry {
   id: string
@@ -194,4 +215,6 @@ export interface Settings {
   autoRest: boolean
   /** Play a beep when a timer finishes. */
   sound: boolean
+  /** Names of one-time data fixes already applied (see FIXES in ./db.ts). */
+  fixesApplied?: string[]
 }

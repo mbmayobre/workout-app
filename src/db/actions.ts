@@ -14,7 +14,7 @@ import { inProgressLogs } from '../lib/stats'
 import { endWorkoutTimers, getTimers, workoutElapsedMs } from '../lib/timers'
 import { db, newId } from './db'
 import { SETTINGS_ID } from './seed'
-import type { Exercise, PlanDay, SetLog, Settings } from './types'
+import type { Exercise, PlanDay, SetLog, Settings, WorkoutTemplate } from './types'
 
 // ── Settings ─────────────────────────────────────────────────────────────
 
@@ -114,6 +114,111 @@ export async function retargetDay(
   const next = { ...day, ...changes }
   const picks = shuffleDay(next, exercises)
   await db.planDays.update(day.id, { ...changes, picks, lastPickIds: replacedIds(day.picks, picks) })
+}
+
+/** The parts of a plan day that make up "the workout", as opposed to which weekday it is. */
+type DayContent = Pick<PlanDay, 'types' | 'count' | 'style' | 'picks' | 'lastPickIds'>
+
+function contentOf(day: PlanDay): DayContent {
+  const { types, count, style, picks, lastPickIds } = day
+  return { types, count, style, picks, lastPickIds }
+}
+
+/**
+ * Rearrange the week: move the workout at position `from` to position `to`,
+ * where positions count the days in `order` (Monday first on the Plan tab).
+ * The workouts in between shift by one day, like reordering a list; the
+ * weekdays themselves stay put. Dragging Saturday's workout to the top, for
+ * example, makes it Monday's and moves Monday to Friday down one day each.
+ */
+export async function movePlanDay(order: number[], from: number, to: number): Promise<void> {
+  await db.transaction('rw', db.planDays, async () => {
+    const days = await db.planDays.toArray()
+    const slots = order.map((weekday) => days.find((day) => day.weekday === weekday))
+    if (slots.some((day) => !day) || from === to) return
+    const contents = slots.map((day) => contentOf(day!))
+    const [moved] = contents.splice(from, 1)
+    contents.splice(to, 0, moved)
+    await Promise.all(slots.map((day, index) => db.planDays.update(day!.id, contents[index])))
+  })
+}
+
+/** Exchange the workouts of two weekdays (0 = Sunday … 6 = Saturday). */
+export async function swapPlanDays(weekdayA: number, weekdayB: number): Promise<void> {
+  if (weekdayA === weekdayB) return
+  await db.transaction('rw', db.planDays, async () => {
+    const days = await db.planDays.toArray()
+    const a = days.find((day) => day.weekday === weekdayA)
+    const b = days.find((day) => day.weekday === weekdayB)
+    if (!a || !b) return
+    await db.planDays.update(a.id, contentOf(b))
+    await db.planDays.update(b.id, contentOf(a))
+  })
+}
+
+// ── Saved workouts ("Leg day") ───────────────────────────────────────────
+
+/**
+ * Save a plan day's setup under a name. Saving with the name of an existing
+ * saved workout (ignoring capitals and spaces at the ends) updates that one
+ * instead of making a second with the same name.
+ */
+export async function saveTemplate(name: string, day: PlanDay): Promise<'created' | 'updated'> {
+  const cleanName = name.trim()
+  return db.transaction('rw', db.templates, async () => {
+    const all = await db.templates.toArray()
+    const existing = all.find((template) => template.name.trim().toLowerCase() === cleanName.toLowerCase())
+    await db.templates.put({
+      id: existing?.id ?? newId(),
+      name: cleanName,
+      types: day.types,
+      count: day.count,
+      style: day.style,
+      picks: day.picks,
+      savedAt: Date.now(),
+    })
+    return existing ? 'updated' : 'created'
+  })
+}
+
+/**
+ * Put a saved workout on a plan day, replacing what the day had.
+ *
+ * Exercises that no longer exist are skipped; if that leaves the day short,
+ * the empty slots are filled by the usual shuffle rules.
+ */
+export async function applyTemplate(day: PlanDay, template: WorkoutTemplate, exercises: Exercise[]): Promise<void> {
+  const available = new Set(exercises.filter((exercise) => !exercise.archived).map((exercise) => exercise.id))
+  let picks = template.picks.filter((pick) => available.has(pick.exerciseId))
+  const count = Math.max(1, template.count)
+  if (picks.length < count && template.types.length > 0) {
+    // Fill the gaps without disturbing the saved exercises: treat them as
+    // pinned while shuffling, then give them back their saved pin state.
+    const savedPins = new Map(picks.map((pick) => [pick.exerciseId, pick.pinned]))
+    const frozen: PlanDay = {
+      ...day,
+      types: template.types,
+      count,
+      style: template.style,
+      picks: picks.map((pick) => ({ ...pick, pinned: true })),
+    }
+    picks = shuffleDay(frozen, exercises).map((pick) => ({ ...pick, pinned: savedPins.get(pick.exerciseId) ?? false }))
+  }
+  await db.planDays.update(day.id, {
+    types: template.types,
+    count,
+    style: template.style,
+    picks,
+    lastPickIds: replacedIds(day.picks, picks),
+  })
+}
+
+export async function renameTemplate(id: string, name: string): Promise<void> {
+  await db.templates.update(id, { name: name.trim() })
+}
+
+export async function deleteTemplate(id: string): Promise<void> {
+  await db.templates.delete(id)
 }
 
 /**

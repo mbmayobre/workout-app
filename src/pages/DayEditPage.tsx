@@ -5,17 +5,27 @@
  * Every control saves immediately (there is no Save button), matching how
  * the rest of the app works: what you see is what is stored.
  */
-import { Pin, PinOff, RefreshCw, Shuffle, Trash2 } from 'lucide-react'
+import { Pin, PinOff, RefreshCw, Save, Shuffle, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { Page } from '../components/Layout'
-import { Button, Chip, IconButton, PageHeader, SectionLabel, Segmented, Stepper, cx } from '../components/ui'
+import { Button, Chip, IconButton, PageHeader, SectionLabel, Segmented, Stepper, TextField, cx } from '../components/ui'
 import { SortableList } from '../components/SortableList'
-import { movePick, reshuffleDay, resizeDay, retargetDay, swapDayPick, updatePlanDay } from '../db/actions'
-import { useAllExercises, useExerciseMap, usePlanDay } from '../db/hooks'
-import type { DayType, PlanPick, ShuffleStyle } from '../db/types'
-import { WEEKDAY_NAMES } from '../lib/dates'
-import { DAY_TYPES, DAY_TYPE_LABELS, joinList, MUSCLE_LABELS, STYLE_LABELS, targetLabel } from '../lib/labels'
+import {
+  applyTemplate,
+  movePick,
+  reshuffleDay,
+  resizeDay,
+  retargetDay,
+  saveTemplate,
+  swapDayPick,
+  swapPlanDays,
+  updatePlanDay,
+} from '../db/actions'
+import { useAllExercises, useExerciseMap, usePlanDay, usePlanDays, useTemplates } from '../db/hooks'
+import type { DayType, Exercise, PlanDay, PlanPick, ShuffleStyle } from '../db/types'
+import { WEEKDAY_NAMES, WEEK_ORDER } from '../lib/dates'
+import { DAY_TYPES, DAY_TYPE_LABELS, dayTitle, joinList, MUSCLE_LABELS, STYLE_LABELS, targetLabel } from '../lib/labels'
 import { coverageSummary, makePick, showsCoverage } from '../lib/shuffle'
 
 const STYLE_OPTIONS = (Object.keys(STYLE_LABELS) as ShuffleStyle[]).map((value) => ({
@@ -225,6 +235,120 @@ export function DayEditPage() {
           </div>
         </>
       )}
+
+      <DayTools key={day.id} day={day} exercises={exercises} />
     </Page>
+  )
+}
+
+/**
+ * Whole-day tools at the bottom of the editor:
+ *
+ * - Swap with another day: exchange this day's workout with another day's.
+ * - Use a saved workout: replace this day's workout with a saved one.
+ * - Save as a workout: store this day's setup under a name ("Leg day").
+ */
+function DayTools({ day, exercises }: { day: PlanDay; exercises: Exercise[] }) {
+  const days = usePlanDays()
+  const templates = useTemplates()
+  const isRest = day.types.length === 0
+  const [name, setName] = useState('')
+  const [message, setMessage] = useState('')
+  const thisDay = WEEKDAY_NAMES[day.weekday]
+
+  const swapWith = async (weekday: number) => {
+    await swapPlanDays(day.weekday, weekday)
+    setMessage(`Swapped with ${WEEKDAY_NAMES[weekday]}.`)
+  }
+
+  const applySaved = async (id: string) => {
+    const template = templates?.find((candidate) => candidate.id === id)
+    if (!template) return
+    if (!isRest && !window.confirm(`Replace ${thisDay}'s workout with "${template.name}"?`)) return
+    await applyTemplate(day, template, exercises)
+    setMessage(`${thisDay} now uses "${template.name}".`)
+  }
+
+  const save = async () => {
+    const chosen = name.trim() || dayTitle(day.types)
+    const result = await saveTemplate(chosen, day)
+    setName('')
+    setMessage(result === 'updated' ? `Updated "${chosen}".` : `Saved as "${chosen}".`)
+  }
+
+  return (
+    <>
+      <SectionLabel>Whole day</SectionLabel>
+      <div className="flex flex-col gap-2">
+        {/* Native <select>s give the phone's own picker. Each resets to its prompt after use. */}
+        <label className="block">
+          <span className="sr-only">Swap with another day</span>
+          <select
+            value=""
+            onChange={(event) => event.target.value !== '' && swapWith(Number(event.target.value))}
+            className="h-11 w-full rounded-xl border border-line bg-raised px-3 text-sm text-ink"
+          >
+            <option value="">Swap with another day…</option>
+            {WEEK_ORDER.filter((weekday) => weekday !== day.weekday).map((weekday) => {
+              const other = days?.find((candidate) => candidate.weekday === weekday)
+              return (
+                <option key={weekday} value={weekday}>
+                  {WEEKDAY_NAMES[weekday]}: {other ? dayTitle(other.types) : ''}
+                </option>
+              )
+            })}
+          </select>
+        </label>
+
+        {templates && templates.length > 0 && (
+          <label className="block">
+            <span className="sr-only">Use a saved workout</span>
+            <select
+              value=""
+              onChange={(event) => event.target.value !== '' && applySaved(event.target.value)}
+              className="h-11 w-full rounded-xl border border-line bg-raised px-3 text-sm text-ink"
+            >
+              <option value="">Use a saved workout…</option>
+              {templates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {!isRest && (
+          <div className="mt-2 flex items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <TextField
+                label="Save as a workout"
+                value={name}
+                placeholder={dayTitle(day.types)}
+                onChange={(text) => {
+                  setMessage('')
+                  setName(text)
+                }}
+              />
+            </div>
+            <Button className="h-12" onClick={save}>
+              <Save size={18} />
+              Save
+            </Button>
+          </div>
+        )}
+        {!isRest && (
+          <p className="text-sm text-soft">
+            Saves this day's types, exercises, order, and targets. Leave the name blank to use "{dayTitle(day.types)}".
+          </p>
+        )}
+      </div>
+
+      {message && (
+        <p role="status" className="mt-2 text-sm text-good">
+          {message}
+        </p>
+      )}
+    </>
   )
 }

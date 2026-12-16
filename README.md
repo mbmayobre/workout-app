@@ -14,7 +14,7 @@ works with no signal.
 |---|---|
 | **Today** | See today's workout. Drag exercises into the order you want, swap one, shuffle the whole day, and start, pause, finish, or reset the workout. |
 | **Active workout** | One exercise at a time: rest timer or stopwatch, set counter, weight and reps inputs, sets logged so far. Tap the clock to pause. |
-| **Plan** | Give each weekday one or more workout types (chest, legs, full body, cardio, kettlebell…), choose how many exercises, pin the ones you always want, and drag them into order. |
+| **Plan** | Give each weekday one or more workout types (chest, legs, full body, cardio, kettlebell…), choose how many exercises, pin the ones you always want, and drag them into order. Drag whole workouts to other days, swap two days, and save a day as a reusable workout ("Leg day"). |
 | **Exercises** | Browse, search, and filter the library by muscle group and equipment. Add your own. |
 | **Progress** | Log body weight and see the trend, see finished workouts, and see a personal best and history for every exercise. |
 | **Timers** | A standalone stopwatch and countdown. |
@@ -86,7 +86,8 @@ src/
     ui.tsx              Buttons, chips, inputs, cards.
     Layout.tsx          Page frame and bottom tab bar.
     TimerCards.tsx      Rest countdown and stopwatch displays.
-    SortableList.tsx    Drag-and-drop list (exercise order).
+    SortableList.tsx    Drag-and-drop list (exercise and day order).
+    TemplateList.tsx    Saved workouts list on the Plan tab.
     TrendChart.tsx      Line chart (loaded on demand via LazyTrendChart.tsx).
 
   pages/              One file per screen.

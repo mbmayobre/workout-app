@@ -14,7 +14,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { db } from './db'
 import { defaultSettings, SETTINGS_ID } from './seed'
-import type { BodyWeightEntry, Exercise, PlanDay, SetLog, Settings, WorkoutSession } from './types'
+import type { BodyWeightEntry, Exercise, PlanDay, SetLog, Settings, WorkoutSession, WorkoutTemplate } from './types'
 
 /** App settings. Returns the defaults until the real ones have loaded. */
 export function useSettings(): Settings {
@@ -75,6 +75,11 @@ export function useSessionsOn(date: string): WorkoutSession[] | undefined {
 /** Every finished workout, newest first. */
 export function useAllSessions(): WorkoutSession[] | undefined {
   return useLiveQuery(() => db.sessions.orderBy('finishedAt').reverse().toArray())
+}
+
+/** Saved workouts, newest first. */
+export function useTemplates(): WorkoutTemplate[] | undefined {
+  return useLiveQuery(() => db.templates.orderBy('savedAt').reverse().toArray())
 }
 
 /** Body-weight entries, oldest first. */

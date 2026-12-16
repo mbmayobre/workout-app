@@ -13,6 +13,7 @@ in [`src/db/types.ts`](../src/db/types.ts); this document explains them.
 | `bodyWeights` | One body-weight measurement | At most one per day |
 | `settings` | App preferences | Always 1 |
 | `sessions` | A finished workout's summary | One per finished workout |
+| `templates` | A saved workout ("Leg day") | As many as you save |
 
 ## Units
 
@@ -56,7 +57,7 @@ All IDs are strings.
   secondary: ['core', 'shoulders'],
   fullBody: false,             // true for whole-body moves
   logMode: 'reps',             // count sets in 'reps' or 'time'
-  weightUnit: 'kg',            // optional override of the app setting
+  weightUnit: null,            // optional 'lb' / 'kg' override; null = app setting
   defaultSets: 3,
   defaultReps: 15,
   defaultSeconds: 30,
@@ -70,6 +71,10 @@ All IDs are strings.
   considers `primary`. Full-body days count `secondary` at half weight.
 - **Kettlebell is equipment**, not a muscle group, so it can cut across all
   of them.
+- **`weightUnit`** (optional) makes one exercise always use lb or kg,
+  whatever the app setting. It is set only from the exercise editor; every
+  built-in exercise follows the app setting. When cleared it is set to
+  `null` rather than removed, because a removed field does not sync.
 - **`archived`** (optional) marks a built-in exercise that was "deleted". It
   is hidden rather than removed so that first-run setup does not add it
   back, and so old logs can still show its name. Exercises you created are
@@ -177,8 +182,33 @@ One per day: logging again on the same day replaces that day's entry.
   restSeconds: 90,
   autoRest: true,     // start the rest timer when a set is logged
   sound: true,        // beep when a timer ends
+  fixesApplied: ['kettlebell-unit'],
 }
 ```
+
+`fixesApplied` lists the one-time data repairs that have already run (see
+"One-time fixes" below).
+
+## WorkoutTemplate
+
+```ts
+{
+  id: '5d2a…',
+  name: 'Leg day',
+  types: ['legs'],
+  count: 5,
+  style: 'balanced',
+  picks: [ /* the same shape as PlanDay.picks, in order */ ],
+  savedAt: 1797386800000,
+}
+```
+
+A saved copy of a plan day's setup. "Save as a workout" in the day editor
+writes one; "Use a saved workout" copies it onto a day. The two are
+independent afterwards: editing the day does not change the saved workout.
+Saving under a name that already exists (ignoring capitals) updates that
+saved workout. When one is applied, exercises that have since been deleted
+are skipped and the gaps are filled by shuffling.
 
 ## What is NOT in the database
 
@@ -204,10 +234,16 @@ db.version(1).stores({
 db.version(2).stores({
   sessions: 'id, date, finishedAt',
 })
+
+// Version 3 added saved workouts.
+db.version(3).stores({
+  templates: 'id, name, savedAt',
+})
 ```
 
-Version 2 is a working example of the "Changing the schema" rules below: it
-adds a table in a new version block and leaves version 1 untouched.
+Versions 2 and 3 are working examples of the "Changing the schema" rules
+below: each adds a table in a new version block and leaves the earlier
+versions untouched.
 
 The first name is the primary key; the rest are indexes, which is what makes
 a field searchable with `.where()`. Fields not listed are still stored. The
@@ -248,3 +284,20 @@ Two rules once other devices hold data:
 If the backup file layout changes too, bump `BACKUP_VERSION` in
 [`src/db/backup.ts`](../src/db/backup.ts) and handle the older version in
 `importBackup`.
+
+## One-time fixes
+
+Changing the seed list in `src/db/seed.ts` only affects devices that have
+not stored a record yet. Records that are already saved, and synced, keep
+their old values. To change those, add a fix to `FIXES` in
+[`src/db/db.ts`](../src/db/db.ts): a name and a function that updates the
+records.
+
+Fixes run after the built-in records are checked, each time the database
+opens and after each sync. A fix's name is added to
+`settings.fixesApplied` once it has run, and because settings sync, it runs
+once for your data rather than once per device. Write fixes so that running
+one twice does no harm, since two devices could run it at the same time.
+
+The first fix, `kettlebell-unit`, changed the built-in kettlebell exercises
+from always using kg to following the app's lb/kg setting.

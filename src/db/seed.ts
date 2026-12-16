@@ -50,8 +50,9 @@ function ex(
   }
 }
 
-/** Kettlebells are labelled in kilograms, so kettlebell exercises default to kg. */
-const kb = { weightUnit: 'kg' } as const
+// Built-in exercises all follow the app's lb/kg setting. (Kettlebells used
+// to default to kg; see the 'kettlebell-unit' fix in ./db.ts.) To make one
+// exercise always use a particular unit, set it in that exercise's editor.
 
 export const seedExercises: Exercise[] = [
   // ── Chest ────────────────────────────────────────────────────────────
@@ -112,18 +113,18 @@ export const seedExercises: Exercise[] = [
   ex('dead-bug', 'Dead bug', 'bodyweight', 'bodyweight', ['core'], [], { defaultReps: 12 }),
 
   // ── Kettlebell (equipment, spanning several muscle groups) ───────────
-  ex('kb-swing', 'Kettlebell swing', 'strength', 'kettlebell', ['legs', 'back'], ['core', 'shoulders'], { ...kb, defaultReps: 15 }),
-  ex('kb-goblet-squat', 'Goblet squat', 'strength', 'kettlebell', ['legs'], ['core'], kb),
-  ex('kb-turkish-get-up', 'Turkish get-up', 'strength', 'kettlebell', ['shoulders', 'core'], ['legs', 'arms'], { ...kb, fullBody: true, defaultReps: 3 }),
-  ex('kb-clean-and-press', 'Kettlebell clean and press', 'strength', 'kettlebell', ['shoulders', 'legs'], ['back', 'arms', 'core'], { ...kb, fullBody: true, defaultReps: 6 }),
-  ex('kb-snatch', 'Kettlebell snatch', 'strength', 'kettlebell', ['shoulders', 'back', 'legs'], ['core'], { ...kb, fullBody: true, defaultReps: 8 }),
-  ex('kb-thruster', 'Kettlebell thruster', 'strength', 'kettlebell', ['legs', 'shoulders'], ['core', 'arms'], { ...kb, fullBody: true }),
-  ex('kb-row', 'Kettlebell row', 'strength', 'kettlebell', ['back'], ['arms'], kb),
-  ex('kb-floor-press', 'Kettlebell floor press', 'strength', 'kettlebell', ['chest'], ['arms'], kb),
-  ex('kb-halo', 'Kettlebell halo', 'strength', 'kettlebell', ['shoulders'], ['core', 'arms'], kb),
-  ex('kb-windmill', 'Kettlebell windmill', 'strength', 'kettlebell', ['core'], ['shoulders', 'legs'], { ...kb, defaultReps: 6 }),
-  ex('kb-farmers-carry', "Farmer's carry", 'strength', 'kettlebell', ['arms', 'core'], ['back', 'legs'], { ...kb, logMode: 'time', defaultSeconds: 40 }),
-  ex('kb-curl', 'Kettlebell curl', 'strength', 'kettlebell', ['arms'], [], kb),
+  ex('kb-swing', 'Kettlebell swing', 'strength', 'kettlebell', ['legs', 'back'], ['core', 'shoulders'], { defaultReps: 15 }),
+  ex('kb-goblet-squat', 'Goblet squat', 'strength', 'kettlebell', ['legs'], ['core']),
+  ex('kb-turkish-get-up', 'Turkish get-up', 'strength', 'kettlebell', ['shoulders', 'core'], ['legs', 'arms'], { fullBody: true, defaultReps: 3 }),
+  ex('kb-clean-and-press', 'Kettlebell clean and press', 'strength', 'kettlebell', ['shoulders', 'legs'], ['back', 'arms', 'core'], { fullBody: true, defaultReps: 6 }),
+  ex('kb-snatch', 'Kettlebell snatch', 'strength', 'kettlebell', ['shoulders', 'back', 'legs'], ['core'], { fullBody: true, defaultReps: 8 }),
+  ex('kb-thruster', 'Kettlebell thruster', 'strength', 'kettlebell', ['legs', 'shoulders'], ['core', 'arms'], { fullBody: true }),
+  ex('kb-row', 'Kettlebell row', 'strength', 'kettlebell', ['back'], ['arms']),
+  ex('kb-floor-press', 'Kettlebell floor press', 'strength', 'kettlebell', ['chest'], ['arms']),
+  ex('kb-halo', 'Kettlebell halo', 'strength', 'kettlebell', ['shoulders'], ['core', 'arms']),
+  ex('kb-windmill', 'Kettlebell windmill', 'strength', 'kettlebell', ['core'], ['shoulders', 'legs'], { defaultReps: 6 }),
+  ex('kb-farmers-carry', "Farmer's carry", 'strength', 'kettlebell', ['arms', 'core'], ['back', 'legs'], { logMode: 'time', defaultSeconds: 40 }),
+  ex('kb-curl', 'Kettlebell curl', 'strength', 'kettlebell', ['arms'], []),
 
   // ── Other whole-body moves ───────────────────────────────────────────
   ex('burpee', 'Burpee', 'bodyweight', 'bodyweight', ['legs', 'chest'], ['core', 'shoulders', 'arms'], { fullBody: true, defaultReps: 12 }),

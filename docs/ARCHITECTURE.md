@@ -107,8 +107,8 @@ notifications, which is a possible later addition.
 
 Measurements are stored in one canonical unit each (kilograms, metres,
 seconds) and converted only when displayed or typed. Switching between lb
-and kg therefore never rewrites history, and an exercise can have its own
-unit (kettlebells are labelled in kg) without special cases in storage.
+and kg therefore never rewrites history, and an exercise can be given its
+own unit in its editor without special cases in storage.
 Details in [DATA-MODEL.md](DATA-MODEL.md).
 
 ## Screens and navigation

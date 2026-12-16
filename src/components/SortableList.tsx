@@ -49,11 +49,19 @@ export function SortableList({
   ids,
   onMove,
   renderItem,
+  revision = '',
 }: {
   ids: string[]
   onMove: (from: number, to: number) => void
   /** Draw one item. Put `handle` where the grip should appear. */
   renderItem: (id: string, handle: ReactNode) => ReactNode
+  /**
+   * Only needed when a move changes what each id SHOWS rather than the order
+   * of `ids` (the Plan tab: weekdays stay in place and their workouts move).
+   * Pass something that changes whenever the shown content does, so the
+   * list drops its temporary order once the saved data arrives.
+   */
+  revision?: string
 }) {
   const sensors = useSensors(
     // A small movement threshold, so tapping the handle does not count as a drag.
@@ -65,7 +73,7 @@ export function SortableList({
   // arrives from the database a moment later; without this, the item would
   // briefly jump back to where it started. When `ids` changes (the save
   // landed, or something else changed the list), the saved order wins.
-  const key = ids.join('|')
+  const key = `${ids.join('|')}#${revision}`
   const [shown, setShown] = useState({ key, order: ids })
   if (shown.key !== key) setShown({ key, order: ids })
   const order = shown.key === key ? shown.order : ids
